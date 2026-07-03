@@ -1,0 +1,781 @@
+<title>Git is a Media Player</title>
+<style>
+  :root {
+    --ground: #15171E;
+    --ground-2: #101219;
+    --panel: #1D212B;
+    --panel-2: #232936;
+    --line: #2E3543;
+    --ink: #ECE6DB;
+    --muted: #8B909F;
+    --muted-2: #626777;
+    --play: #FF5A36;      /* playhead red-orange */
+    --amber: #E8A33D;     /* film leader */
+    --scope: #4ED0C4;     /* monitor / waveform readout */
+    --good: #6FCF7F;
+    --bad: #E5624B;
+
+    --mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 600px at 50% -200px, #1c2130 0%, var(--ground) 55%),
+      var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 940px;
+    margin: 0 auto;
+    padding: 0 24px 120px;
+  }
+
+  /* ---------- typographic system ---------- */
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--play);
+    margin: 0;
+  }
+  h1 {
+    font-family: var(--sans);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    font-size: clamp(38px, 8vw, 74px);
+    line-height: 0.98;
+    margin: 14px 0 0;
+  }
+  h1 .sub {
+    display: block;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: clamp(17px, 2.6vw, 22px);
+    letter-spacing: 0;
+    margin-top: 20px;
+    line-height: 1.45;
+    max-width: 62ch;
+  }
+  h2 {
+    font-size: clamp(24px, 4vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  h2 .n {
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: 0.5em;
+    color: var(--play);
+    letter-spacing: 0.1em;
+    vertical-align: middle;
+    margin-right: 12px;
+  }
+  p { max-width: 65ch; }
+  .lead { color: var(--muted); font-size: 17px; max-width: 60ch; }
+
+  /* ---------- hero ---------- */
+  header.hero { padding: 90px 0 40px; }
+
+  /* ---------- the player ---------- */
+  .player {
+    margin: 40px 0 8px;
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 30px 80px -40px #000, inset 0 1px 0 #ffffff0d;
+  }
+  .monitor {
+    background: var(--ground-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px 22px;
+    min-height: 180px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .monitor::after {
+    /* faint scanline sheen */
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 3px);
+    pointer-events: none;
+  }
+  .mon-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 12px; flex-wrap: wrap;
+  }
+  .mon-label {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--scope);
+  }
+  .timecode {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 15px; color: var(--amber); letter-spacing: 0.06em;
+  }
+  .mon-title { font-weight: 700; font-size: 20px; letter-spacing: -0.01em; }
+  .mon-msg { color: var(--muted); font-size: 14px; margin-top: -6px; }
+  .files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .file {
+    font-family: var(--mono); font-size: 12.5px;
+    padding: 4px 9px; border-radius: 6px;
+    background: #ffffff0a; border: 1px solid var(--line); color: var(--ink);
+  }
+  .file.new { border-color: #6FCF7F55; color: var(--good); }
+  .file.edit { border-color: #E8A33D66; color: var(--amber); }
+  .file.broken { border-color: #E5624B66; color: var(--bad); }
+  .subhead { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-2); margin-bottom: 8px; }
+  .take-record { border-top: 1px dashed var(--line); padding-top: 13px; }
+  .take-record .count { color: var(--scope); }
+  .delta { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dfile { font-family: var(--mono); font-size: 12.5px; padding: 4px 9px; border-radius: 6px; background: #ffffff08; border: 1px solid var(--line); }
+  .dfile.add { color: var(--good); border-color: #6FCF7F55; }
+  .dfile.edit { color: var(--amber); border-color: #E8A33D66; }
+  .dfile.break { color: var(--bad); border-color: #E5624B66; }
+  .dfile.del { color: var(--muted); border-color: var(--line); text-decoration: line-through; }
+
+  /* transport + scrubber */
+  .transport { margin-top: 18px; }
+  .track {
+    position: relative;
+    height: 78px;
+    border-radius: 10px;
+    background:
+      linear-gradient(180deg, #0d0f15, #14171f);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    touch-action: none;
+    padding: 0 22px;
+    display: flex; align-items: center;
+  }
+  .filmstrip { display: flex; justify-content: space-between; width: 100%; position: relative; z-index: 2; }
+  .frame {
+    width: 30px; height: 42px; border-radius: 4px;
+    background: #262d3b; border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    position: relative; transition: transform .18s ease, border-color .18s, background .18s;
+  }
+  .frame::before, .frame::after {
+    /* film sprocket holes */
+    content: ""; position: absolute; left: 3px; right: 3px; height: 3px;
+    background: repeating-linear-gradient(90deg, #0d0f15 0 3px, transparent 3px 7px);
+  }
+  .frame::before { top: 3px; } .frame::after { bottom: 3px; }
+  .frame.active {
+    background: var(--play); color: #fff; border-color: var(--play);
+    transform: translateY(-3px) scale(1.08);
+    box-shadow: 0 8px 22px -8px var(--play);
+  }
+  .frame.past { border-color: #454d5f; color: var(--ink); }
+  .playhead {
+    position: absolute; top: -8px; bottom: -8px; width: 2px;
+    background: var(--play); z-index: 3; pointer-events: none;
+    box-shadow: 0 0 12px 1px var(--play);
+    transition: left .18s cubic-bezier(.22,1,.36,1);
+  }
+  .playhead::before {
+    content: ""; position: absolute; top: -1px; left: 50%; transform: translateX(-50%);
+    border-left: 7px solid transparent; border-right: 7px solid transparent;
+    border-top: 9px solid var(--play);
+  }
+  .controls {
+    display: flex; align-items: center; gap: 10px; margin-top: 16px; flex-wrap: wrap;
+  }
+  .btn {
+    font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.02em;
+    background: #ffffff0c; color: var(--ink); border: 1px solid var(--line);
+    border-radius: 7px; padding: 8px 13px; cursor: pointer;
+    transition: background .15s, border-color .15s, transform .08s;
+  }
+  .btn:hover { background: #ffffff16; border-color: #4a5265; }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline: 2px solid var(--scope); outline-offset: 2px; }
+  .btn .cmd { color: var(--amber); }
+  .hint { color: var(--muted-2); font-size: 13px; margin-left: auto; }
+
+  /* ---------- section rhythm ---------- */
+  section { margin-top: 74px; }
+  .sec-head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 26px; }
+  .sec-head .kicker {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 0.24em;
+    text-transform: uppercase; color: var(--amber);
+  }
+
+  /* command cards */
+  .cards { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .card { background: var(--panel); padding: 20px 22px; display: grid; gap: 6px; }
+  .card:hover { background: var(--panel-2); }
+  .card .cmd {
+    font-family: var(--mono); font-size: 14.5px; color: var(--play); font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .card .analogy { font-weight: 700; font-size: 16.5px; letter-spacing: -0.01em; }
+  .card .real { color: var(--muted); font-size: 14.5px; margin: 0; max-width: 68ch; }
+  .card .real b { color: var(--ink); font-weight: 600; }
+
+  @media (min-width: 680px) {
+    .cards.two { grid-template-columns: 1fr 1fr; }
+    .cards.two .card:nth-child(odd) { border-right: 1px solid var(--line); }
+    .cards.two .card:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
+  }
+
+  /* ---------- seams callout ---------- */
+  .seams { border: 1px dashed #4a5265; border-radius: 14px; padding: 8px 26px 26px; background: #ffffff05; }
+  .seam { padding: 18px 0; border-bottom: 1px solid var(--line); }
+  .seam:last-child { border-bottom: 0; }
+  .seam h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -0.01em; }
+  .seam h3 .tear { color: var(--play); font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; margin-right: 10px; }
+  .seam p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .seam p b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- conflict / editing bench ---------- */
+  .bench {
+    margin-top: 8px;
+    background: var(--ground-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    font-family: var(--mono);
+  }
+  .benchbar {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 11px 16px; background: #ffffff08; border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .benchbar .b-label { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--scope); }
+  .benchbar .b-tag { font-size: 12px; color: var(--play); letter-spacing: 0.04em; }
+  .take { padding: 14px 16px; display: grid; gap: 6px; border-left: 3px solid transparent; }
+  .take.you { border-left-color: var(--scope); }
+  .take.them { border-left-color: var(--amber); }
+  .take-lbl { font-size: 12.5px; color: var(--muted); letter-spacing: 0.02em; }
+  .take.you .take-lbl { color: var(--scope); }
+  .take.them .take-lbl { color: var(--amber); }
+  .take-body { font-size: 13.5px; color: var(--ink); }
+  .splitline {
+    padding: 6px 16px; font-size: 12.5px; letter-spacing: 0.06em;
+    color: var(--play); background: #ff5a361a;
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  }
+
+  /* ---------- the slate (commit message) ---------- */
+  .slate {
+    margin-top: 22px; max-width: 440px;
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+    background: var(--ground-2); font-family: var(--mono);
+    box-shadow: 0 22px 55px -34px #000;
+  }
+  .clap {
+    height: 26px;
+    background: repeating-linear-gradient(118deg, var(--ink) 0 22px, #15171E 22px 44px);
+    border-bottom: 2px solid var(--ink);
+  }
+  .slate-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1px; background: var(--line); border-bottom: 1px solid var(--line);
+  }
+  .slate-cell { background: var(--ground-2); padding: 10px 13px; display: grid; gap: 3px; }
+  .slate-cell .k { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted-2); }
+  .slate-cell .v { font-size: 13px; color: var(--amber); font-variant-numeric: tabular-nums; }
+  .slate-msg { padding: 14px 14px 16px; display: grid; gap: 7px; }
+  .slate-msg .k { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--scope); }
+  .slate-msg .v { font-size: 15px; color: var(--ink); }
+
+  /* ---------- safety net / fearless experimentation ---------- */
+  .safety {
+    margin-top: 8px;
+    background: linear-gradient(180deg, #1e232f 0%, #191d27 100%);
+    border: 1px solid var(--line); border-radius: 14px;
+    padding: 28px; display: grid; gap: 16px;
+  }
+  .safety .tagline { font-family: var(--mono); font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--amber); }
+  .safety h3 { margin: 4px 0 0; font-size: clamp(21px, 3.4vw, 27px); letter-spacing: -0.015em; text-wrap: balance; }
+  .safety p { margin: 0; color: var(--muted); font-size: 15px; max-width: 70ch; }
+  .safety p b, .safety li b { color: var(--ink); font-weight: 600; }
+  .safety .mono { font-family: var(--mono); color: var(--amber); font-size: 0.9em; }
+  .safety ol { margin: 2px 0 0; padding-left: 22px; color: var(--muted); font-size: 15px; max-width: 70ch; display: grid; gap: 10px; }
+  .safety-foot { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .fag {
+    flex: 1 1 320px; margin: 0; padding: 18px 22px;
+    border-left: 3px solid var(--play); background: #ff5a3612; border-radius: 8px;
+    font-size: 17px; font-style: italic; color: var(--ink); line-height: 1.5;
+  }
+  .fag span { display: block; margin-top: 10px; font-style: normal; font-size: 12.5px; color: var(--muted-2); font-family: var(--mono); letter-spacing: 0.04em; }
+  .scrap {
+    flex: 0 0 auto; align-self: center;
+    background: #E7E0D2; color: #23252c; font-family: var(--mono);
+    padding: 16px 20px 18px; border-radius: 3px; transform: rotate(-1.8deg);
+    box-shadow: 0 16px 34px -16px #000; max-width: 300px; line-height: 1.4;
+  }
+  .scrap .scrap-h { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #937343; margin-bottom: 9px; }
+  .scrap .sha { font-size: 19px; font-weight: 700; letter-spacing: 0.04em; color: #1c1e24; }
+  .scrap .scrap-note { font-size: 12.5px; color: #5a5346; margin-top: 9px; }
+
+  .rule { height: 1px; background: var(--line); border: 0; margin: 0; }
+
+  footer.end {
+    margin-top: 80px; padding-top: 26px; border-top: 1px solid var(--line);
+    color: var(--muted-2); font-size: 13.5px; font-family: var(--mono); letter-spacing: 0.02em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">A field guide for the mental-model crowd</p>
+    <h1>Git is a media player.
+      <span class="sub">Except the film isn't a video. Every frame is a photo of your entire project. Learn the transport controls and you can scrub your whole filesystem backwards and forwards through time. You're the time-travelling director of your own project.</span>
+    </h1>
+
+    <div class="player" id="player">
+      <div class="monitor">
+        <div class="mon-top">
+          <span class="mon-label">Program Monitor</span>
+          <span class="timecode" id="tc">00:00:00:00</span>
+        </div>
+        <div class="mon-title" id="monTitle">Roll the reel</div>
+        <p class="mon-msg" id="monMsg">Drag the playhead, tap a frame, or use the transport buttons below.</p>
+        <div>
+          <div class="subhead">Files on the reel at this frame</div>
+          <div class="files" id="monFiles"></div>
+        </div>
+        <div class="take-record">
+          <div class="subhead">Recorded in this one commit · <span class="count" id="deltaCount">0 files</span></div>
+          <div class="delta" id="monDelta"></div>
+        </div>
+      </div>
+
+      <div class="transport">
+        <div class="track" id="track" role="slider" aria-label="Commit timeline" aria-valuemin="0" aria-valuemax="8" aria-valuenow="8" tabindex="0">
+          <div class="playhead" id="playhead"></div>
+          <div class="filmstrip" id="filmstrip"></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="btnStart">⏮ <span class="cmd">reset --hard root</span></button>
+          <button class="btn" id="btnPrev">◀ scrub back</button>
+          <button class="btn" id="btnNext">scrub fwd ▶</button>
+          <button class="btn" id="btnEnd"><span class="cmd">checkout HEAD</span> ⏭</button>
+          <span class="hint" id="hint">HEAD is at frame 6</span>
+        </div>
+      </div>
+    </div>
+    <p class="lead" style="margin-top:22px;">That red marker is <b style="color:var(--ink)">HEAD</b> - the playhead. Watch the <b style="color:var(--ink)">"recorded in this one commit"</b> line as you scrub. One commit can <span style="color:var(--good)">add</span>, <span style="color:var(--amber)">edit</span> or <span style="color:var(--muted)">delete</span> files, and <b style="color:var(--ink)">one file or many</b> at a time. That's the one-to-many bit: a commit and its files are never one-to-one. Everything below is the rest of the remote control.</p>
+  </header>
+
+  <hr class="rule">
+
+  <!-- PLAYBACK -->
+  <section>
+    <div class="sec-head">
+      <span class="kicker">Deck 1 · Playback &amp; scrubbing</span>
+      <h2><span class="n">01</span>Moving the playhead</h2>
+    </div>
+    <div class="cards two">
+      <div class="card">
+        <span class="cmd">git commit</span>
+        <span class="analogy">Call "that's a take - print it"</span>
+        <p class="real">You don't commit <i>while</i> you work, you commit <b>after</b>. You've been filming all scene - editing files, trying things. A commit is the director calling <b>"print it"</b>: everything you've lined up gets banked as one frame on the reel. (Line up the takes you want with <span style="font-family:var(--mono);color:var(--amber)">git add</span> first.) It happens in <b>your own studio</b> - saved and safe, but nobody outside has seen it yet.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">HEAD</span>
+        <span class="analogy">The playhead</span>
+        <p class="real">The frame you're currently parked on and editing from. Nearly every command is really a question about <b>where the playhead is</b>.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git reset</span>
+        <span class="analogy">Scrub to a chosen frame</span>
+        <p class="real"><b>--soft / --mixed</b>: slide the playhead back but keep the later footage in your hands, uncut. <b>--hard</b>: slide back <i>and</i> take everything after it off the reel. It looks gone, but it isn't - see <b>"Scrubbing back doesn't burn the frames"</b> below.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git checkout &lt;frame&gt;</span>
+        <span class="analogy">Jump the playhead to look around</span>
+        <p class="real">Hop to any frame to inspect it. Do this to an old frame with no cut loaded and you're in a <b>detached HEAD</b> - watching raw footage that belongs to no saved edit.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git revert</span>
+        <span class="analogy">Film a scene that plays the change backwards</span>
+        <p class="real">You don't rewind and cut. You shoot a <b>brand-new frame</b> that undoes an earlier one and tack it on the end. The reel gets longer, but on screen the change is gone. Safe for footage you've already shared.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git cherry-pick</span>
+        <span class="analogy">A stop-motion splice</span>
+        <p class="real">Reach into another reel, lift out <b>one specific frame</b>, and drop it onto yours - skipping everything around it. Your original stop-motion instinct, exactly right.</p>
+      </div>
+    </div>
+
+    <p class="lead" style="margin:28px 0 4px;">And the message you type with each commit? <b style="color:var(--ink)">It's the slate</b> - the clapperboard clipped to that one take. Not programme notes for the audience: crew shorthand, written the instant you shoot, saying what this frame is and why. Reading every slate back in order is exactly what <span style="font-family:var(--mono);color:var(--amber)">git log</span> does.</p>
+    <div class="slate">
+      <div class="clap"></div>
+      <div class="slate-grid">
+        <div class="slate-cell"><span class="k">Prod</span><span class="v">lionaid-site</span></div>
+        <div class="slate-cell"><span class="k">Scene</span><span class="v">hero</span></div>
+        <div class="slate-cell"><span class="k">Take</span><span class="v">06</span></div>
+      </div>
+      <div class="slate-msg">
+        <span class="k">Slate note · git commit -m</span>
+        <span class="v">"fix the layout so the logo sits dead-centre"</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SAFETY NET -->
+  <section>
+    <div class="safety">
+      <span class="tagline">Why you can experiment without fear</span>
+      <h3>Scrubbing back doesn't burn the frames</h3>
+      <p>This is the one thing to tell anyone you're teaching. When you <span class="mono">reset --hard</span> to an earlier frame, the frames ahead are <b>not</b> destroyed. Your tools just stop <b>showing</b> them - nothing points to them any more, so they drop off the visible reel - but every one is still sitting in the vault (the <span class="mono">.git</span> store on disk). Two ways to splice them back:</p>
+      <ol>
+        <li><b>You wrote the timecode down.</b> Scribble a frame's commit id on the back of a fag packet and you can jump straight back any time - <span class="mono">git reset --hard a1b9f4c</span>, or cherry-pick that frame onto wherever you are now.</li>
+        <li><b>You didn't.</b> No matter. The editing-room security camera, <span class="mono">git reflog</span>, logged every place the playhead has ever been. Read it back and there's your frame, id and all.</li>
+      </ol>
+      <p>They only truly vanish when the cleaners come through and clear out unreferenced footage (<span class="mono">git gc</span> / <span class="mono">prune</span>), and even that leaves them be for weeks by default. Until then you can do almost anything and still find your way home - which is exactly why you should experiment freely.</p>
+      <div class="safety-foot">
+        <blockquote class="fag">
+          "You can do pretty much anything you like in git and always get back to a previous point in time - as long as you wrote it on the back of a fag packet."
+          <span>the rule that stops you being scared of git</span>
+        </blockquote>
+        <div class="scrap" aria-hidden="true">
+          <div class="scrap-h">✎ back of the fag packet</div>
+          <div class="sha">a1b9f4c</div>
+          <div class="scrap-note">"the version before I broke everything"</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EDITING SUITE -->
+  <section>
+    <div class="sec-head">
+      <span class="kicker">Deck 2 · The editing suite</span>
+      <h2><span class="n">02</span>When one reel isn't enough</h2>
+    </div>
+    <p class="lead" style="margin-bottom:24px;">Here's the patch your analogy needs. A media player has <b style="color:var(--ink)">one</b> timeline; git lets the reel split into parallel cuts and splice back together. Think <b style="color:var(--ink)">alternate cuts of the same footage</b> - theatrical vs director's - and everything below falls into place.</p>
+    <div class="cards two">
+      <div class="card">
+        <span class="cmd">git branch</span>
+        <span class="analogy">An alternate cut</span>
+        <p class="real">Same raw footage up to a point, then your own edit that never touches the theatrical release until you decide it should.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git merge</span>
+        <span class="analogy">Splice two cuts into one</span>
+        <p class="real">Reconcile both sets of edits back into a single reel. The join itself gets recorded as a <b>merge commit</b> - the splice point where two timelines become one.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git rebase</span>
+        <span class="analogy">Re-shoot your scenes on top of the latest cut</span>
+        <p class="real">Same performances, replayed as if filmed <b>after</b> everyone else's latest footage, so the reel reads as one clean take. Never re-shoot footage you've already handed to the studio.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git rebase -i · squash</span>
+        <span class="analogy">Bake a run of takes into one clean frame</span>
+        <p class="real">You got the scene right over a dozen scrappy takes - "wip", "typo", "actually works now". Squash collapses that whole run into a <b>single polished frame</b>: it keeps the final result but drops the record of the fumbling. Tidy the reel before opening night. Like rebase, it rewrites history, so don't squash takes you've already sent to the studio.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git stash</span>
+        <span class="analogy">The shelf by the editing desk</span>
+        <p class="real">Park work-in-progress footage you're not ready to commit, clear the desk to do something else, then pull it back down later.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git commit --amend</span>
+        <span class="analogy">Re-shoot the last frame in place</span>
+        <p class="real">Didn't like the take you just recorded? Shoot it again <b>over the top</b> instead of tacking a fresh frame onto the end.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git tag</span>
+        <span class="analogy">A chapter marker nailed to a frame</span>
+        <p class="real">"This exact frame is the premiere print - <b>v1.0</b>." A permanent bookmark you and everyone else can jump straight to.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- THE STUDIO -->
+  <section>
+    <div class="sec-head">
+      <span class="kicker">Deck 3 · The studio archive</span>
+      <h2><span class="n">03</span>You're not the only one with a reel</h2>
+    </div>
+    <p class="lead" style="margin-bottom:24px;">Everything up to here happened in <b style="color:var(--ink)">your own private studio</b>. This deck is the outside world: the shared archive everyone works from, and the cinema where a finished reel finally plays to an audience.</p>
+    <div class="cards two">
+      <div class="card">
+        <span class="cmd">git clone</span>
+        <span class="analogy">Walk out with the whole archive</span>
+        <p class="real">Not just the finished film - a <b>full copy</b> of the reel and every past cut, yours to scrub offline.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git fetch</span>
+        <span class="analogy">Collect the new footage, leave it in the canister</span>
+        <p class="real">Grab whatever the studio has shot since you last looked, but splice <b>nothing</b> into your own cut yet.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git pull</span>
+        <span class="analogy">Fetch, then splice it straight in</span>
+        <p class="real">Collect the latest footage <b>and</b> cut it into your edit in one move. Fetch plus merge, back to back.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git push</span>
+        <span class="analogy">Send the finished reel to the cinema</span>
+        <p class="real"><b>Opening night.</b> The frames you committed in private now leave your studio and go up on the big screen, where teammates and the world can finally watch them - and pull them into their own reels.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">fork</span>
+        <span class="analogy">Open your own studio</span>
+        <p class="real">Leave with a full copy and start editing <b>independently</b>, with no obligation to send frames back.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git log</span>
+        <span class="analogy">Flick through the shot list</span>
+        <p class="real">Every recorded frame, newest first - who shot it, when, and the one-line note they left.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFLICTS -->
+  <section>
+    <div class="sec-head">
+      <span class="kicker">Deck 4 · Continuity &amp; conflicts</span>
+      <h2><span class="n">04</span>When the splice won't sit</h2>
+    </div>
+    <p class="lead" style="margin-bottom:24px;">Here's the thing you've felt in practice. Pick frames that sit close together, from footage that's barely changed, and they splice in beautifully - nobody can see the join. Pick a frame from far away, with <b style="color:var(--ink)">a lot of changed footage between where it was shot and where you're dropping it</b>, and it no longer matches its neighbours. That mismatch is a <b style="color:var(--ink)">conflict</b>, and git will not guess its way out of one.</p>
+
+    <div class="cards two">
+      <div class="card">
+        <span class="cmd">git cherry-pick &lt;near&gt;</span>
+        <span class="analogy">A clean splice</span>
+        <p class="real">The set, the lighting and the lines around the frame are all still where the picked frame expects them. It drops in seamlessly - continuity holds, and the reel rolls on.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">CONFLICT (content)</span>
+        <span class="analogy">A continuity error</span>
+        <p class="real">The surroundings changed too much - the set was redressed, the actor rewrote the line. The frame no longer matches its neighbours, so git <b>freezes the reel on the editing bench</b> and hands you the call.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git merge / rebase</span>
+        <span class="analogy">Same trap, longer splice</span>
+        <p class="real">A merge is just a very big splice. The more each cut diverged, the more places two takes fight over the same slot - and the more continuity calls land on your bench at once.</p>
+      </div>
+      <div class="card">
+        <span class="cmd">git ...--abort</span>
+        <span class="analogy">Call cut, reset the set</span>
+        <p class="real">Not ready to make the call? <b>Abort the splice.</b> The bench is swept clean and the reel goes back to exactly how it looked before you tried. No harm done.</p>
+      </div>
+    </div>
+
+    <p class="lead" style="margin:28px 0 14px;">When git freezes on the bench, it isn't being difficult. It lays <b style="color:var(--ink)">both takes side by side in the same slot</b> and asks you to direct. Those <span style="font-family:var(--mono);color:var(--play)">&lt;&lt;&lt;&lt;&lt;&lt;&lt;</span> markers you've seen are exactly this - two performances of one scene, waiting for a call:</p>
+
+    <div class="bench">
+      <div class="benchbar">
+        <span class="b-label">Editing bench · hero.css</span>
+        <span class="b-tag">continuity error · needs a call</span>
+      </div>
+      <div class="take you">
+        <span class="take-lbl">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD — your take</span>
+        <span class="take-body">.logo { position: absolute; left: 0; }  /* logo top-left */</span>
+      </div>
+      <div class="splitline">=======</div>
+      <div class="take them">
+        <span class="take-lbl">&gt;&gt;&gt;&gt;&gt;&gt;&gt; incoming — their take</span>
+        <span class="take-body">.logo { margin: 0 auto; }  /* logo dead-centre */</span>
+      </div>
+    </div>
+
+    <p class="real" style="color:var(--muted); margin-top:16px;">Resolving it is a director's job, not a technical one: keep your take, keep theirs, or shoot a new transition that blends both - then strike the markers, mark it resolved, and let the reel run. The takeaway your instinct already had right: <b style="color:var(--ink)">small, adjacent picks splice clean; long-distance picks across changed footage make you re-cut the join by hand.</b></p>
+  </section>
+
+  <!-- SEAMS -->
+  <section>
+    <div class="sec-head">
+      <span class="kicker">Director's commentary</span>
+      <h2><span class="n">05</span>Where the analogy tears</h2>
+    </div>
+    <p class="lead" style="margin-bottom:22px;">Every model has seams. Naming them is what stops the analogy from quietly lying to you later.</p>
+    <div class="seams">
+      <div class="seam">
+        <h3><span class="tear">Tear 01</span>It's a tree, not a reel</h3>
+        <p>A real media player has one straight timeline. Git's true shape is a <b>branching tree</b> that can split and re-join. Your "alternate cuts" idea already covers it - just don't picture a single strip of film.</p>
+      </div>
+      <div class="seam">
+        <h3><span class="tear">Tear 02</span>Every frame is a whole photo</h3>
+        <p>A commit is a <b>snapshot of the entire project</b>, not a note about what moved. Git stores them cleverly so it isn't wasteful, but mentally: each frame is a complete picture, not a diff.</p>
+      </div>
+      <div class="seam">
+        <h3><span class="tear">Tear 03</span>Everyone holds their own reel</h3>
+        <p>You're not scrubbing one film on one server. Every <b>clone is a complete, independent copy</b> of the movie and its full history. That's the whole point of "distributed" - and why <span style="font-family:var(--mono);color:var(--amber)">reflog</span>, the editing room's security camera, can recover takes you thought you'd binned.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="end">
+    // A mental model that's wrong in the right places beats a correct one you never use.
+  </footer>
+
+</div>
+
+<script>
+  (function () {
+    var frames = [
+      { tc: "00:00:00:00", title: "init", msg: "A single file added: just the README and good intentions.",
+        files: ["README.md"],
+        commit: [["README.md","add"]] },
+      { tc: "00:00:04:18", title: "scaffold the page", msg: "Multiple files added in one take - three new files, one commit.",
+        files: ["README.md","index.html","styles.css","app.js"],
+        commit: [["index.html","add"],["styles.css","add"],["app.js","add"]] },
+      { tc: "00:00:09:02", title: "rough out placeholders", msg: "Two throwaway files added together - we'll bin these later.",
+        files: ["README.md","index.html","styles.css","app.js","draft-notes.txt","old-home.html"],
+        commit: [["draft-notes.txt","add"],["old-home.html","add"]] },
+      { tc: "00:00:13:11", title: "add the logo", msg: "A single file added - just the brand asset.",
+        files: ["README.md","index.html","styles.css","app.js","draft-notes.txt","old-home.html","logo.svg"],
+        commit: [["logo.svg","add"]] },
+      { tc: "00:00:18:00", title: "restyle the whole page", msg: "Multiple files edited in one commit - markup and styles, changed together.",
+        files: ["README.md","index.html","styles.css","app.js","draft-notes.txt","old-home.html","logo.svg"],
+        commit: [["index.html","edit"],["styles.css","edit"]] },
+      { tc: "00:00:22:14", title: "fix a footer typo", msg: "A single file edited - one small change, one commit.",
+        files: ["README.md","index.html","styles.css","app.js","draft-notes.txt","old-home.html","logo.svg"],
+        commit: [["index.html","edit"]] },
+      { tc: "00:00:27:03", title: "delete the scratch notes", msg: "A single file deleted - a commit removes files too, and the reel gets shorter.",
+        files: ["README.md","index.html","styles.css","app.js","old-home.html","logo.svg"],
+        commit: [["draft-notes.txt","del"]] },
+      { tc: "00:00:31:20", title: "clear out the old prototype", msg: "Multiple files deleted in one commit - the placeholder page and the dead script, gone together.",
+        files: ["README.md","index.html","styles.css","logo.svg"],
+        commit: [["old-home.html","del"],["app.js","del"]] },
+      { tc: "00:00:36:00", title: "ship it", msg: "HEAD lives here. A mixed take: one file added and one edited in the same commit.",
+        files: ["README.md","index.html","styles.css","logo.svg","deploy.yml"],
+        commit: [["deploy.yml","add"],["README.md","edit"]] }
+    ];
+
+    var N = frames.length;
+    var current = N - 1;
+
+    var strip = document.getElementById("filmstrip");
+    var track = document.getElementById("track");
+    var playhead = document.getElementById("playhead");
+    var tc = document.getElementById("tc");
+    var monTitle = document.getElementById("monTitle");
+    var monMsg = document.getElementById("monMsg");
+    var monFiles = document.getElementById("monFiles");
+    var monDelta = document.getElementById("monDelta");
+    var deltaCount = document.getElementById("deltaCount");
+    var hint = document.getElementById("hint");
+
+    var frameEls = [];
+    for (var i = 0; i < N; i++) {
+      var f = document.createElement("div");
+      f.className = "frame";
+      f.textContent = i;
+      f.setAttribute("data-i", i);
+      strip.appendChild(f);
+      frameEls.push(f);
+    }
+
+    function render(i) {
+      current = Math.max(0, Math.min(N - 1, i));
+      var data = frames[current];
+
+      tc.textContent = data.tc;
+      monTitle.textContent = data.title;
+      monMsg.textContent = data.msg;
+
+      // what this single commit touched, keyed by filename
+      var changed = {};
+      data.commit.forEach(function (c) { changed[c[0]] = c[1]; });
+
+      // full snapshot on the reel, highlighting what this take touched
+      monFiles.innerHTML = "";
+      data.files.forEach(function (name) {
+        var el = document.createElement("span");
+        var t = changed[name];
+        el.className = "file" + (t === "add" ? " new" : t === "break" ? " broken" : t === "edit" ? " edit" : "");
+        el.textContent = name;
+        monFiles.appendChild(el);
+      });
+
+      // the delta this one commit recorded
+      var marks = { add: "+", edit: "~", del: "−", break: "!" };
+      monDelta.innerHTML = "";
+      data.commit.forEach(function (c) {
+        var el = document.createElement("span");
+        el.className = "dfile " + c[1];
+        el.textContent = marks[c[1]] + " " + c[0];
+        monDelta.appendChild(el);
+      });
+      var n = data.commit.length;
+      deltaCount.textContent = n + (n === 1 ? " file" : " files");
+
+      frameEls.forEach(function (el, idx) {
+        el.classList.remove("active", "past");
+        if (idx === current) el.classList.add("active");
+        else if (idx < current) el.classList.add("past");
+      });
+
+      // playhead position: align with the active frame centre
+      var trackRect = track.getBoundingClientRect();
+      var fRect = frameEls[current].getBoundingClientRect();
+      var left = (fRect.left - trackRect.left) + fRect.width / 2;
+      playhead.style.left = left + "px";
+
+      hint.textContent = current === N - 1 ? "HEAD is at frame " + current : "playhead scrubbed to frame " + current + " · HEAD still at " + (N - 1);
+      track.setAttribute("aria-valuenow", current);
+    }
+
+    // click / drag on the track -> nearest frame
+    function pick(clientX) {
+      var best = 0, bestD = Infinity;
+      var tr = track.getBoundingClientRect();
+      for (var i = 0; i < N; i++) {
+        var r = frameEls[i].getBoundingClientRect();
+        var c = r.left - tr.left + r.width / 2 + tr.left;
+        var d = Math.abs(clientX - c);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      render(best);
+    }
+
+    var dragging = false;
+    track.addEventListener("pointerdown", function (e) {
+      dragging = true; track.setPointerCapture(e.pointerId); pick(e.clientX);
+    });
+    track.addEventListener("pointermove", function (e) { if (dragging) pick(e.clientX); });
+    track.addEventListener("pointerup", function () { dragging = false; });
+    track.addEventListener("pointercancel", function () { dragging = false; });
+
+    frameEls.forEach(function (el) {
+      el.addEventListener("click", function (e) { e.stopPropagation(); render(+el.getAttribute("data-i")); });
+    });
+
+    track.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") { render(current - 1); e.preventDefault(); }
+      if (e.key === "ArrowRight") { render(current + 1); e.preventDefault(); }
+      if (e.key === "Home") { render(0); e.preventDefault(); }
+      if (e.key === "End") { render(N - 1); e.preventDefault(); }
+    });
+
+    document.getElementById("btnStart").addEventListener("click", function () { render(0); });
+    document.getElementById("btnPrev").addEventListener("click", function () { render(current - 1); });
+    document.getElementById("btnNext").addEventListener("click", function () { render(current + 1); });
+    document.getElementById("btnEnd").addEventListener("click", function () { render(N - 1); });
+
+    window.addEventListener("resize", function () { render(current); });
+
+    render(current);
+  })();
+</script>
